@@ -63,7 +63,8 @@ Or deploy from your machine: `python3 scripts/build_web.py && npx wrangler pages
 |------|-----------|
 | `greedy` | Plays the highest-pip tile to shed points |
 | `random` | Picks uniformly at random from legal moves |
-| `blocking` | Prefers tiles that leave the opponent unable to play |
+| `blocking` | Prefers tiles the opponent can't match. **Cheats:** it reads the opponent's hand |
+| `smart` | Plays fair. Estimates the chance the opponent is blocked from the tiles it hasn't seen, and weighs that against shedding pips and clearing doubles |
 
 Results over 1,000 games each (seed 42):
 
@@ -72,6 +73,9 @@ Results over 1,000 games each (seed 42):
 | greedy vs random | 68.5% | +23.7 | [+20.2, +27.2] |
 | greedy vs blocking | 24.1% | −34.1 | [−37.3, −30.9] |
 | blocking vs random | 82.4% | +46.5 | [+43.3, +49.6] |
+| smart vs blocking | 60.8% | +14.5 | [+10.9, +18.1] |
+| smart vs greedy | 81.0% | +43.0 | [+39.8, +46.2] |
+| smart vs random | 90.1% | +62.0 | [+59.2, +64.8] |
 
 To add a strategy, subclass `src.strategy.base.Strategy` (implement `name` and
 `choose_move`) and register it in `src/strategy/__init__.py`.
