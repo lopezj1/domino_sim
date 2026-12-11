@@ -63,22 +63,27 @@ Or deploy from your machine: `python3 scripts/build_web.py && npx wrangler pages
 |------|-----------|
 | `greedy` | Plays the highest-pip tile to shed points |
 | `random` | Picks uniformly at random from legal moves |
-| `blocking` | Prefers tiles the opponent can't match. **Cheats:** it reads the opponent's hand |
-| `smart` | Plays fair. Estimates the chance the opponent is blocked from the tiles it hasn't seen, and weighs that against shedding pips and clearing doubles |
+| `blocking` | Plays the tile that leaves the fewest unseen tiles able to follow |
+| `smart` | Estimates the chance the opponent is blocked, remembering what they've drawn or passed on, and weighs that against shedding pips and clearing doubles |
+
+No strategy reads the opponent's hand; a test enforces it. They see what a real
+player sees: their own hand, the board, and how many tiles the opponent and the
+boneyard hold.
 
 Results over 1,000 games each (seed 42):
 
 | Matchup | Win rate (first named) | Mean score margin | 95% CI |
 |---------|-----------------------:|------------------:|-------:|
 | greedy vs random | 68.5% | +23.7 | [+20.2, +27.2] |
-| greedy vs blocking | 24.1% | −34.1 | [−37.3, −30.9] |
-| blocking vs random | 82.4% | +46.5 | [+43.3, +49.6] |
-| smart vs blocking | 60.8% | +14.5 | [+10.9, +18.1] |
-| smart vs greedy | 81.0% | +43.0 | [+39.8, +46.2] |
-| smart vs random | 90.1% | +62.0 | [+59.2, +64.8] |
+| greedy vs blocking | 19.3% | −43.0 | [−46.2, −39.9] |
+| blocking vs random | 87.8% | +57.9 | [+54.9, +60.9] |
+| smart vs blocking | 56.7% | +9.0 | [+5.3, +12.7] |
+| smart vs greedy | 83.6% | +47.6 | [+44.6, +50.6] |
+| smart vs random | 91.6% | +62.3 | [+59.6, +65.1] |
 
 To add a strategy, subclass `src.strategy.base.Strategy` (implement `name` and
-`choose_move`) and register it in `src/strategy/__init__.py`.
+`choose_move`) and register it in `src/strategy/__init__.py`. Use the helpers in
+`base.py` (`unseen_tiles`, `resulting_ends`) instead of the opponent's hand.
 
 ## Using the engine from Python
 

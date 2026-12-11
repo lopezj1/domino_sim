@@ -12,9 +12,9 @@ from .smart import SmartStrategy
 STRATEGY_DESCRIPTIONS: Dict[str, str] = {
     "greedy": "Plays the highest-pip tile to shed points",
     "random": "Picks uniformly at random from legal moves",
-    "blocking": "Prefers tiles the opponent can't match (peeks at the opponent's hand)",
-    "smart": "Estimates the odds the opponent is blocked from unseen tiles, plus pip "
-    "shedding and doubles; never peeks",
+    "blocking": "Leaves ends that the fewest unseen tiles can match",
+    "smart": "Estimates the odds the opponent is blocked, remembering what they've "
+    "drawn or passed on, and weighs that against shedding pips and clearing doubles",
 }
 
 _FACTORIES: Dict[str, Callable[[int], Strategy]] = {
