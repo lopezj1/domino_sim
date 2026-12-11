@@ -41,7 +41,8 @@ class Strategy(ABC):
     """
     Abstract base class for player strategies.
     
-    All strategies are deterministic: same game state → same move choice.
+    Strategies are reproducible: the same state (and, for stochastic or
+    stateful strategies, the same seed and history) gives the same move.
 
     Strategies must only use information a real player has: their own hand,
     the board, and how many tiles the opponent and the boneyard hold. The
@@ -68,6 +69,6 @@ class Strategy(ABC):
             One of the legal_moves
         
         Invariant: Returned move must be in legal_moves
-        Invariant: Same state + legal_moves → same move (deterministic)
+        Invariant: reproducible given the same seed and history
         """
         pass
