@@ -1,26 +1,11 @@
 """Game rules: move validation and scoring."""
 
-from typing import List, Tuple
-from src.models.tile import Tile
+from typing import Tuple
+
+from src.engine.placement import place_tile
 from src.models.game_state import GameState
 from src.models.move import Move
-
-
-def get_legal_plays_for_tile(tile: Tile, left_end: int, right_end: int) -> bool:
-    """
-    Check if a tile can be played given board endpoints.
-    
-    A tile can be played if either of its faces matches one of the endpoints.
-    
-    Args:
-        tile: Tile to check
-        left_end: Left endpoint pip count
-        right_end: Right endpoint pip count
-    
-    Returns:
-        True if tile can be played, False otherwise
-    """
-    return tile.pips_a in (left_end, right_end) or tile.pips_b in (left_end, right_end)
+from src.models.tile import Tile
 
 
 def validate_play_move(move: Move, state: GameState) -> bool:
@@ -44,15 +29,12 @@ def validate_play_move(move: Move, state: GameState) -> bool:
     if tile not in player_hand:
         return False
     
-    # If board is empty, any tile is playable
-    if not state.board:
-        return True
-    
-    # Check if tile matches board endpoints
-    left_end = state.board[0].pips_a
-    right_end = state.board[-1].pips_b
-    
-    return get_legal_plays_for_tile(tile, left_end, right_end)
+    # The tile must fit the requested end (either end if none was requested)
+    try:
+        place_tile(state.board, tile, move.end)
+    except ValueError:
+        return False
+    return True
 
 
 def calculate_hand_pips(hand: Tuple[Tile, ...]) -> int:

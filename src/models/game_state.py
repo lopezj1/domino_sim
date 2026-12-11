@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import List, Tuple
 
+from ..engine.placement import playable_ends
 from .move import Move
 from .tile import Tile
 
@@ -53,27 +54,17 @@ class GameState:
         Compute legal moves for current player.
         
         Returns list of legal moves in order:
-        1. Play moves (tiles matching board endpoints)
+        1. Play moves (tiles matching board endpoints). A tile that fits both
+           ends in different ways appears twice, once per end.
         2. Draw move (if boneyard non-empty and no legal plays)
         3. Pass move (if no play or draw available)
         """
-        legal_moves: List[Move] = []
-        current_hand = self.players_hands[self.current_player]
-        
-        # If board is empty, any tile in hand is playable
-        if not self.board:
-            legal_moves = [Move(action="play", tile=tile) for tile in current_hand]
-        else:
-            # Board has tiles - find tiles that match endpoints
-            left_end = self.board[0].pips_a
-            right_end = self.board[-1].pips_b
-            
-            for tile in current_hand:
-                # Tile matches if either face matches either endpoint
-                if (tile.pips_a in (left_end, right_end) or 
-                    tile.pips_b in (left_end, right_end)):
-                    legal_moves.append(Move(action="play", tile=tile))
-        
+        legal_moves: List[Move] = [
+            Move(action="play", tile=tile, end=end)
+            for tile in self.players_hands[self.current_player]
+            for end in playable_ends(self.board, tile)
+        ]
+
         # If no legal plays and boneyard has tiles, can draw
         if not legal_moves and self.boneyard:
             legal_moves.append(Move(action="draw", tile=None))

@@ -117,3 +117,25 @@ class TestMirrorMatch:
         result = MonteCarloRunner(GreedyStrategy(), GreedyStrategy(), num_runs=100, seed=7).run()
         assert 0 < result.runs_a_wins < 100
         assert 0.3 < result.win_rate_a < 0.7
+
+
+class TestEndChoice:
+    """The engine places a tile on the end the strategy chose."""
+
+    def test_engine_honours_chosen_end(self):
+        from src.simulation.game import Game
+        from src.strategy.base import Strategy
+
+        class PreferLeft(Strategy):
+            name = "left"
+
+            def choose_move(self, state, legal_moves):
+                lefts = [m for m in legal_moves if m.end == "left"]
+                return (lefts or legal_moves)[0]
+
+        game = Game(PreferLeft(), GreedyStrategy(), seed=5)
+        outcome = game.play_game()
+        left_plays = [
+            e for e in outcome.trace if e.type == "play" and e.data["move"]["end"] == "left"
+        ]
+        assert left_plays, "expected some plays on the left end"

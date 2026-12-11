@@ -49,8 +49,9 @@ Or deploy from your machine: `python3 scripts/build_web.py && npx wrangler pages
 ## Rules
 
 - Double-six set (28 tiles), 7 tiles each, 14 in the boneyard.
-- Play a tile matching either end of the line. With no match, draw one tile
-  (which ends your turn). If the boneyard is empty, pass.
+- Play a tile matching either end of the line. If it fits both ends, you choose
+  which. With no match, draw one tile (which ends your turn). If the boneyard
+  is empty, pass.
 - A round ends when a player plays their last tile, or when both players pass in a row.
 - The player with fewer pips left wins the round and scores the opponent's pips.
   A tie scores nothing.
@@ -74,12 +75,12 @@ Results over 1,000 games each (seed 42):
 
 | Matchup | Win rate (first named) | Mean score margin | 95% CI |
 |---------|-----------------------:|------------------:|-------:|
-| greedy vs random | 68.5% | +23.7 | [+20.2, +27.2] |
-| greedy vs blocking | 19.3% | −43.0 | [−46.2, −39.9] |
-| blocking vs random | 87.8% | +57.9 | [+54.9, +60.9] |
-| smart vs blocking | 56.7% | +9.0 | [+5.3, +12.7] |
-| smart vs greedy | 83.6% | +47.6 | [+44.6, +50.6] |
-| smart vs random | 91.6% | +62.3 | [+59.6, +65.1] |
+| greedy vs random | 67.2% | +22.0 | [+18.6, +25.4] |
+| greedy vs blocking | 18.0% | −47.2 | [−50.4, −44.0] |
+| blocking vs random | 87.5% | +58.9 | [+55.8, +61.9] |
+| smart vs blocking | 57.1% | +9.6 | [+5.7, +13.5] |
+| smart vs greedy | 86.3% | +53.8 | [+50.9, +56.7] |
+| smart vs random | 92.6% | +67.9 | [+65.1, +70.6] |
 
 To add a strategy, subclass `src.strategy.base.Strategy` (implement `name` and
 `choose_move`) and register it in `src/strategy/__init__.py`. Use the helpers in

@@ -100,6 +100,7 @@ with single_tab:
                 "event": e.type,
                 "player": e.data.get("player", e.data.get("winner")),
                 "tile": (e.data.get("move") or {}).get("tile"),
+                "end": (e.data.get("move") or {}).get("end"),
                 "details": str(
                     {k: v for k, v in e.data.items() if k not in ("player", "move")} or ""
                 ),
