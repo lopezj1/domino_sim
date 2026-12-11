@@ -79,3 +79,41 @@ class TestGameFlow:
         # (statistically very likely with 5 runs)
         assert len(outcomes) == 5
         assert all(o.seed in [1, 2, 3, 4, 5] for o in outcomes)
+
+
+class TestRoundsAndScoring:
+    """Regression tests: each round is re-dealt and the game is played to 100."""
+
+    def test_game_reaches_target_score(self):
+        outcome = GameRunner(GreedyStrategy(), GreedyStrategy(), seed=1).run()
+        final_scores = outcome.trace[-1].data["final_scores"]
+        assert max(final_scores) >= 100
+
+    def test_every_round_is_played_out(self):
+        """Each round should contain real plays, not just passes on empty hands."""
+        outcome = GameRunner(GreedyStrategy(), BlockingStrategy(), seed=2).run()
+        plays_in_round = 0
+        for event in outcome.trace[1:]:
+            if event.type == "play":
+                plays_in_round += 1
+            elif event.type == "round_end":
+                assert plays_in_round > 0
+                plays_in_round = 0
+
+    def test_round_ends_when_player_goes_out(self):
+        outcome = GameRunner(GreedyStrategy(), GreedyStrategy(), seed=3).run()
+        for i, event in enumerate(outcome.trace):
+            if event.type == "round_end":
+                # A round_end must never be preceded by a draw after someone went out
+                assert outcome.trace[i - 1].type in ("play", "pass")
+
+
+class TestMirrorMatch:
+    """Monte Carlo must attribute wins by seat, not by strategy name."""
+
+    def test_mirror_match_is_not_one_sided(self):
+        from src.aggregation.monte_carlo import MonteCarloRunner
+
+        result = MonteCarloRunner(GreedyStrategy(), GreedyStrategy(), num_runs=100, seed=7).run()
+        assert 0 < result.runs_a_wins < 100
+        assert 0.3 < result.win_rate_a < 0.7

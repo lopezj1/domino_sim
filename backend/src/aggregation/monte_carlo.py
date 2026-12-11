@@ -50,6 +50,35 @@ class MonteCarloRunner:
         self.num_runs = num_runs
         self.base_seed = seed
     
+    def _play(self, game_idx: int, seed: int) -> tuple[GameOutcome, bool]:
+        """
+        Play one game, alternating seats so each strategy leads half the time.
+
+        Returns the outcome and whether strategy A won. The winner is decided by
+        seat, not by strategy name, so mirror matches (e.g. greedy vs greedy)
+        are counted correctly.
+        """
+        a_seat = game_idx % 2
+        if a_seat == 0:
+            outcome = GameRunner(self.strategy_a, self.strategy_b, seed).run()
+        else:
+            outcome = GameRunner(self.strategy_b, self.strategy_a, seed).run()
+        return outcome, outcome.winner_seat == a_seat
+
+    def _simulate_paths(self, num_games: int, num_paths: int) -> List[List[float]]:
+        """Cumulative win rate of strategy A over ``num_games`` for each independent path."""
+        paths = []
+        for path_idx in range(num_paths):
+            path_seed = self.base_seed + path_idx * 10000
+            wins = 0
+            cumulative = []
+            for game_idx in range(num_games):
+                _, a_won = self._play(game_idx, path_seed + game_idx)
+                wins += a_won
+                cumulative.append(wins / (game_idx + 1))
+            paths.append(cumulative)
+        return paths
+
     def run(self) -> MonteCarloResult:
         """
         Run Monte Carlo batch of games and aggregate statistics.
@@ -63,26 +92,16 @@ class MonteCarloRunner:
         score_diffs = []
         
         for run_idx in range(self.num_runs):
-            # Derive unique seed for each run
-            run_seed = self.base_seed + run_idx
-            
-            # Alternate which strategy goes first for fairness
-            if run_idx % 2 == 0:
-                runner = GameRunner(self.strategy_a, self.strategy_b, run_seed)
-            else:
-                runner = GameRunner(self.strategy_b, self.strategy_a, run_seed)
-            
-            outcome = runner.run()
+            outcome, a_won = self._play(run_idx, self.base_seed + run_idx)
             outcomes.append(outcome)
-            
-            # Track winners and score differentials
-            if outcome.winner == self.strategy_a.name:
+            if a_won:
                 a_wins += 1
             else:
                 b_wins += 1
-            
-            score_diffs.append(outcome.score_differential)
-        
+            # Signed from strategy A's point of view
+            diff = outcome.score_differential
+            score_diffs.append(diff if a_won else -diff)
+
         # Calculate statistics
         win_rate_a = a_wins / self.num_runs
         win_rate_b = b_wins / self.num_runs
@@ -145,35 +164,9 @@ class MonteCarloRunner:
         if num_games < 50:
             raise ValueError(f"num_games must be >= 50, got {num_games}")
         
-        paths = []
-        final_rates = []
-        
-        for path_idx in range(num_paths):
-            path_seed = self.base_seed + path_idx * 10000
-            cumulative_wins = []
-            wins = 0
-            
-            # Simulate a path
-            for game_idx in range(num_games):
-                run_seed = path_seed + game_idx
-                
-                if game_idx % 2 == 0:
-                    runner = GameRunner(self.strategy_a, self.strategy_b, run_seed)
-                else:
-                    runner = GameRunner(self.strategy_b, self.strategy_a, run_seed)
-                
-                outcome = runner.run()
-                
-                if outcome.winner == self.strategy_a.name:
-                    wins += 1
-                
-                # Calculate cumulative win rate
-                cumulative_win_rate = wins / (game_idx + 1)
-                cumulative_wins.append(cumulative_win_rate)
-            
-            paths.append(cumulative_wins)
-            final_rates.append(cumulative_wins[-1])
-        
+        paths = self._simulate_paths(num_games, num_paths)
+        final_rates = [path[-1] for path in paths]
+
         # Calculate statistics
         final_win_rate_a = statistics.mean(final_rates)
         final_win_rate_b = 1.0 - final_win_rate_a
@@ -230,44 +223,19 @@ class MonteCarloRunner:
             ImportError: If matplotlib is not installed
             ValueError: If num_paths > total_runs
         """
+        if num_paths > result.total_runs:
+            raise ValueError(
+                f"num_paths ({num_paths}) cannot exceed total_runs ({result.total_runs})"
+            )
+
         if not HAS_MATPLOTLIB:
             raise ImportError(
                 "matplotlib is required for plotting. "
                 "Install with: pip install matplotlib"
             )
-        
-        if num_paths > result.total_runs:
-            raise ValueError(
-                f"num_paths ({num_paths}) cannot exceed total_runs ({result.total_runs})"
-            )
-        
-        # Generate multiple independent simulation paths
-        paths = []
-        for path_idx in range(num_paths):
-            path_seed = self.base_seed + path_idx * 10000
-            cumulative_wins = []
-            wins = 0
-            
-            # Simulate a path
-            for game_idx in range(result.total_runs):
-                run_seed = path_seed + game_idx
-                
-                if game_idx % 2 == 0:
-                    runner = GameRunner(self.strategy_a, self.strategy_b, run_seed)
-                else:
-                    runner = GameRunner(self.strategy_b, self.strategy_a, run_seed)
-                
-                outcome = runner.run()
-                
-                if outcome.winner == self.strategy_a.name:
-                    wins += 1
-                
-                # Calculate cumulative win rate
-                cumulative_win_rate = wins / (game_idx + 1)
-                cumulative_wins.append(cumulative_win_rate)
-            
-            paths.append(cumulative_wins)
-        
+
+        paths = self._simulate_paths(result.total_runs, num_paths)
+
         # Create the plot
         fig, ax = plt.subplots(figsize=figsize)
         

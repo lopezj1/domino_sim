@@ -8,7 +8,10 @@ from ..models.move import Move
 from ..models.events import Event
 from ..models.tile import Tile
 from ..models.result import GameOutcome
-from ..engine.rules import validate_play_move, calculate_round_winner, calculate_round_score
+from ..engine.dealer import deal_tiles
+from ..engine.rng import SeededRNG
+from ..engine.rules import validate_play_move, calculate_hand_pips
+from ..engine.tiles import create_standard_tile_set, shuffle_tiles
 from ..strategy.base import Strategy
 
 
@@ -25,32 +28,49 @@ class Game:
     
     def __init__(
         self,
-        initial_state: GameState,
         player_0_strategy: Strategy,
         player_1_strategy: Strategy,
         seed: int,
     ):
         """
-        Initialize game with initial state and strategies.
-        
+        Initialize game with strategies and seed.
+
+        Every round gets a fresh shuffle and deal from an RNG seeded with
+        ``seed``, so the whole game is reproducible.
+
         Args:
-            initial_state: Starting GameState (after deal)
             player_0_strategy: Strategy for player 0
             player_1_strategy: Strategy for player 1
             seed: RNG seed for reproducibility
         """
-        self.state = initial_state
         self.strategies = [player_0_strategy, player_1_strategy]
         self.seed = seed
+        self.rng = SeededRNG(seed)
         self.events: List[Event] = []
         self.turn_count = 0
+        self.state = self._deal(scores=(0, 0), round_num=1)
+
+    def _deal(self, scores: Tuple[int, int], round_num: int) -> GameState:
+        """Shuffle a full set and deal a new round. Players alternate leading."""
+        p0_hand, p1_hand, boneyard = deal_tiles(
+            shuffle_tiles(create_standard_tile_set(), self.rng)
+        )
+        return GameState(
+            players_hands=(tuple(p0_hand), tuple(p1_hand)),
+            boneyard=tuple(boneyard),
+            board=tuple(),
+            current_player=(round_num - 1) % 2,
+            scores=scores,
+            round_num=round_num,
+        )
     
     def play_round(self) -> bool:
         """
-        Play a single round (exchange of turns until someone can't play).
-        
+        Play a single round until a player empties their hand or the game is
+        blocked (both players pass in a row).
+
         Returns:
-            True if round continues, False if round ends
+            False (the round has ended)
         """
         consecutive_passes = 0
         
@@ -79,9 +99,12 @@ class Game:
             
             # Update state based on move
             if move.action == "play":
+                player = self.state.current_player
                 self.state = self._apply_play_move(move)
                 consecutive_passes = 0
                 self.turn_count += 1
+                if not self.state.players_hands[player]:
+                    return False  # Player went out: round over
             elif move.action == "draw":
                 self.state = self._apply_draw_move()
                 consecutive_passes = 0
@@ -89,11 +112,7 @@ class Game:
                 consecutive_passes += 1
                 self.state = replace(self.state, current_player=1 - self.state.current_player)
             
-            # Check if board is playable (don't end round if only 1 pass)
-            if consecutive_passes >= 2:
-                break
-        
-        return consecutive_passes < 2
+        return False
     
     def _apply_play_move(self, move: Move) -> GameState:
         """Apply a play move, updating board and hand."""
@@ -187,22 +206,20 @@ class Game:
             self.play_round()
             rounds_played += 1
             
-            # End round: calculate winner and score
-            round_winner = calculate_round_winner(
-                self.state.players_hands[0],
-                self.state.players_hands[1],
+            # End round: lower pip count wins and scores the loser's pips.
+            # A player who went out has 0 pips. A tie scores nothing.
+            pips = (
+                calculate_hand_pips(self.state.players_hands[0]),
+                calculate_hand_pips(self.state.players_hands[1]),
             )
-            loser_id = 1 - round_winner
-            points = calculate_round_score(
-                round_winner,
-                self.state.players_hands[loser_id],
-            )
-            
-            # Update scores
             new_scores = list(self.state.scores)
-            new_scores[round_winner] += points
-            
-            # Record round end event
+            round_winner = None
+            points = 0
+            if pips[0] != pips[1]:
+                round_winner = 0 if pips[0] < pips[1] else 1
+                points = pips[1 - round_winner]
+                new_scores[round_winner] += points
+
             self.events.append(Event(
                 type="round_end",
                 timestamp=len(self.events),
@@ -213,16 +230,10 @@ class Game:
                     "scores": tuple(new_scores),
                 },
             ))
-            
-            # Prepare for next round
-            self.state = replace(
-                self.state,
-                scores=tuple(new_scores),
-                round_num=self.state.round_num + 1,
-                board=tuple(),  # Clear board
-                current_player=0,  # Reset to player 0
-            )
-        
+
+            # Fresh shuffle and deal for the next round
+            self.state = self._deal(tuple(new_scores), self.state.round_num + 1)
+
         # Game over: record final event
         winner_id = 0 if self.state.scores[0] > self.state.scores[1] else 1
         winner_strategy = self.strategies[winner_id].name
@@ -245,4 +256,5 @@ class Game:
             turns=self.turn_count,
             seed=self.seed,
             trace=self.events,
+            winner_seat=winner_id,
         )

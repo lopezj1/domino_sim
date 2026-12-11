@@ -19,6 +19,7 @@ class GameOutcome:
     seed: int  # RNG seed for reproducibility
     trace: List[Event] = field(default_factory=list)
     timestamp: str = ""  # ISO 8601 timestamp
+    winner_seat: int = 0  # 0 or 1: which seat won (disambiguates mirror matches)
     
     def __post_init__(self) -> None:
         """Validate outcome invariants."""
