@@ -32,7 +32,7 @@ class BlockingStrategy(Strategy):
 
         def key(move: Move) -> tuple[int, int]:
             assert move.tile is not None
-            ends = resulting_ends(state.board, move.tile)
+            ends = resulting_ends(state.board, move.tile, move.end)
             followers = sum(1 for t in unseen if matches_ends(t, ends))
             return (-followers, move.tile.total_pips)
 

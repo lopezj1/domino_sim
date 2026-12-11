@@ -1,17 +1,17 @@
 """Game orchestrator: discrete event simulation loop for domino game."""
 
-from typing import List, Tuple
 from dataclasses import replace
+from typing import List, Tuple
 
+from ..engine.dealer import deal_tiles
+from ..engine.placement import place_tile
+from ..engine.rng import SeededRNG
+from ..engine.rules import calculate_hand_pips, validate_play_move
+from ..engine.tiles import create_standard_tile_set, shuffle_tiles
+from ..models.events import Event
 from ..models.game_state import GameState
 from ..models.move import Move
-from ..models.events import Event
-from ..models.tile import Tile
 from ..models.result import GameOutcome
-from ..engine.dealer import deal_tiles
-from ..engine.rng import SeededRNG
-from ..engine.rules import validate_play_move, calculate_hand_pips
-from ..engine.tiles import create_standard_tile_set, shuffle_tiles
 from ..strategy.base import Strategy
 
 
@@ -92,6 +92,7 @@ class Game:
                     "move": {
                         "action": move.action,
                         "tile": move.tile.id if move.tile else None,
+                        "end": move.end,
                     },
                 },
             )
@@ -126,26 +127,8 @@ class Game:
         current_hand = list(self.state.players_hands[self.state.current_player])
         current_hand.remove(tile)
         
-        # Add tile to board
-        new_board = list(self.state.board)
-        if not new_board:
-            new_board.append(tile)
-        else:
-            # Check which end matches and place appropriately
-            left_end = self.state.board[0].pips_a
-            right_end = self.state.board[-1].pips_b
-            
-            if tile.pips_a == right_end:
-                new_board.append(tile)
-            elif tile.pips_b == right_end:
-                new_board.append(tile.flip())
-            elif tile.pips_a == left_end:
-                new_board.insert(0, tile.flip())
-            elif tile.pips_b == left_end:
-                new_board.insert(0, tile)
-            else:
-                raise ValueError(f"Tile {tile} doesn't match board endpoints")
-        
+        new_board = place_tile(self.state.board, tile, move.end)
+
         # Update player hands
         new_hands = list(self.state.players_hands)
         new_hands[self.state.current_player] = tuple(current_hand)
@@ -156,7 +139,7 @@ class Game:
         return replace(
             self.state,
             players_hands=tuple(new_hands),
-            board=tuple(new_board),
+            board=new_board,
             current_player=next_player,
         )
     
@@ -202,7 +185,7 @@ class Game:
         self.events.append(Event(type="deal", timestamp=0, data={"seed": self.seed}))
         
         rounds_played = 0
-        while self.state.scores[0] < 100 and self.state.scores[1] < 100 and rounds_played < max_rounds:
+        while max(self.state.scores) < 100 and rounds_played < max_rounds:
             self.play_round()
             rounds_played += 1
             

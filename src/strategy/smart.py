@@ -70,7 +70,7 @@ class SmartStrategy(Strategy):
         # Remember the board and open ends we leave the opponent facing
         board = set(state.board)
         if move.action == "play" and move.tile is not None:
-            ends = resulting_ends(state.board, move.tile)
+            ends = resulting_ends(state.board, move.tile, move.end)
             board.add(move.tile)
         else:
             ends = _ends(state.board)
@@ -126,7 +126,7 @@ class SmartStrategy(Strategy):
             tile = move.tile
             assert tile is not None
             rest = [t for t in hand if t != tile]
-            ends = resulting_ends(state.board, tile)
+            ends = resulting_ends(state.board, tile, move.end)
             followers = sum(1 for t in possible if matches_ends(t, ends))
             all_followers = sum(1 for t in unseen if matches_ends(t, ends))
             # P(opponent holds no matching tile), sampling without replacement. Tiles

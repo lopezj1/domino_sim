@@ -1,8 +1,9 @@
 """Strategy base class for player decision logic."""
 
 from abc import ABC, abstractmethod
-from typing import FrozenSet, List, Tuple
+from typing import FrozenSet, List, Optional, Tuple
 
+from ..engine.placement import End, ends_after
 from ..models.game_state import GameState
 from ..models.move import Move
 from ..models.tile import Tile
@@ -18,18 +19,11 @@ def unseen_tiles(state: GameState) -> FrozenSet[Tile]:
     return ALL_TILES - set(state.players_hands[state.current_player]) - set(state.board)
 
 
-def resulting_ends(board: Tuple[Tile, ...], tile: Tile) -> Tuple[int, int]:
-    """Open ends after playing ``tile``, placed the same way the game engine places it."""
-    if not board:
-        return tile.pips_a, tile.pips_b
-    left, right = board[0].pips_a, board[-1].pips_b
-    if tile.pips_a == right:
-        return left, tile.pips_b
-    if tile.pips_b == right:
-        return left, tile.pips_a
-    if tile.pips_a == left:
-        return tile.pips_b, right
-    return tile.pips_a, right
+def resulting_ends(
+    board: Tuple[Tile, ...], tile: Tile, end: Optional[End] = None
+) -> Tuple[int, int]:
+    """Open ends after playing ``tile`` on ``end``, exactly as the engine places it."""
+    return ends_after(board, tile, end)
 
 
 def matches_ends(tile: Tile, ends: Tuple[int, int]) -> bool:
