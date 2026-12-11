@@ -1,8 +1,10 @@
 """Domino simulation UI.
 
 Run with:  streamlit run app.py
+Also runs in the browser via stlite (see scripts/build_web.py).
 """
 
+import sys
 import time
 
 import altair as alt
@@ -14,6 +16,9 @@ from src.simulation.runner import GameRunner
 from src.strategy import STRATEGY_DESCRIPTIONS, make_strategy
 
 st.set_page_config(page_title="Domino Simulation", page_icon="🁫", layout="wide")
+
+# In the browser (stlite/Pyodide) Python runs a few times slower, so start smaller.
+IN_BROWSER = sys.platform == "emscripten"
 
 
 # --- Cached simulation calls -------------------------------------------------
@@ -107,6 +112,8 @@ with single_tab:
 
 with mc_tab:
     num_runs = st.slider("Games", min_value=10, max_value=2000, value=200, step=10)
+    if IN_BROWSER:
+        st.caption("Running in your browser: about 1 second per 100 games.")
     if st.button("Run comparison", type="primary"):
         st.session_state.mc = (strategy_a, strategy_b, num_runs, int(seed))
     if "mc" in st.session_state:
@@ -149,9 +156,17 @@ with conv_tab:
         "The spread narrows as more games are played."
     )
     c1, c2 = st.columns(2)
-    num_games = c1.slider("Games per path", min_value=50, max_value=1000, value=200, step=50)
-    num_paths = c2.slider("Paths", min_value=10, max_value=100, value=20, step=10)
-    st.caption(f"{num_games * num_paths:,} games total.")
+    num_games = c1.slider(
+        "Games per path", min_value=50, max_value=1000, value=100 if IN_BROWSER else 200, step=50
+    )
+    num_paths = c2.slider(
+        "Paths", min_value=10, max_value=100, value=10 if IN_BROWSER else 20, step=10
+    )
+    total = num_games * num_paths
+    if IN_BROWSER:
+        st.caption(f"{total:,} games total, roughly {max(1, round(total / 120))} s in your browser.")
+    else:
+        st.caption(f"{total:,} games total.")
 
     if st.button("Run convergence", type="primary"):
         st.session_state.conv = (strategy_a, strategy_b, num_games, num_paths, int(seed))

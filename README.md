@@ -18,6 +18,34 @@ The app has three tabs:
 - **Convergence**: many independent runs of the cumulative win rate, showing how
   the estimate narrows as more games are played.
 
+## Static web version (Cloudflare Pages)
+
+The same app can run entirely in the visitor's browser with
+[stlite](https://github.com/whitphx/stlite) (Streamlit on Pyodide/WebAssembly),
+so it can be hosted as static files with no server:
+
+```bash
+python scripts/build_web.py        # writes dist/ (standard library only)
+python -m http.server -d dist      # preview at http://localhost:8000
+```
+
+The first load downloads the Python runtime (about 10–15 s). Simulations then run
+about 2–3× slower than native Python, so the browser version starts with smaller defaults.
+
+### Deploy on Cloudflare Pages
+
+1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**
+   and pick this repository.
+2. Build settings:
+   - Framework preset: **None**
+   - Build command: `python3 scripts/build_web.py`
+   - Build output directory: `dist`
+   - Environment variable: `SKIP_DEPENDENCY_INSTALL` = `1` (the build needs no packages)
+3. Save and deploy. Every push to `main` redeploys, and pull requests get preview URLs.
+4. For a custom domain: open the Pages project, go to **Custom domains → Set up a custom domain**.
+
+Or deploy from your machine: `python3 scripts/build_web.py && npx wrangler pages deploy dist`.
+
 ## Rules
 
 - Double-six set (28 tiles), 7 tiles each, 14 in the boneyard.
@@ -68,7 +96,8 @@ The scripts in `examples/` save matplotlib versions of the convergence plot
 ## Layout
 
 ```
-app.py                  Streamlit UI
+app.py                  Streamlit UI (server or in-browser)
+scripts/build_web.py    builds the static stlite site into dist/
 src/
   models/               Tile, Move, GameState, Event, GameOutcome, MonteCarloResult
   engine/               tile set, shuffling, dealing, rules, seeded RNG
