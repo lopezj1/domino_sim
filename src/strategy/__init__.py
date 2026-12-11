@@ -2,22 +2,26 @@
 
 from typing import Callable, Dict
 
+from ..engine.rng import SeededRNG
 from .base import Strategy
 from .blocking import BlockingStrategy
 from .greedy import GreedyStrategy
 from .random import RandomStrategy
-from ..engine.rng import SeededRNG
+from .smart import SmartStrategy
 
 STRATEGY_DESCRIPTIONS: Dict[str, str] = {
     "greedy": "Plays the highest-pip tile to shed points",
     "random": "Picks uniformly at random from legal moves",
-    "blocking": "Prefers tiles that leave the opponent unable to play",
+    "blocking": "Leaves ends that the fewest unseen tiles can match",
+    "smart": "Estimates the odds the opponent is blocked, remembering what they've "
+    "drawn or passed on, and weighs that against shedding pips and clearing doubles",
 }
 
 _FACTORIES: Dict[str, Callable[[int], Strategy]] = {
     "greedy": lambda seed: GreedyStrategy(),
     "random": lambda seed: RandomStrategy(SeededRNG(seed)),
     "blocking": lambda seed: BlockingStrategy(),
+    "smart": lambda seed: SmartStrategy(),
 }
 
 

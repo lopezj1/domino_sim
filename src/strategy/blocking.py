@@ -1,70 +1,39 @@
-"""Blocking strategy: prioritize blocking opponent's tiles."""
+"""Blocking strategy: leave the opponent as few ways to follow as possible."""
 
 from typing import List
 
-from .base import Strategy
 from ..models.game_state import GameState
 from ..models.move import Move
+from .base import Strategy, matches_ends, resulting_ends, unseen_tiles
 
 
 class BlockingStrategy(Strategy):
     """
-    Blocking strategy: try to play tiles that opponent can't match.
-    
-    Logic:
-    1. If can play, choose tile that blocks opponent (highest pips at endpoints)
-    2. Fall back to greedy (highest pips) if blocking not applicable
-    3. Draw if can't play
-    4. Pass if can't draw
+    Play the tile that leaves the fewest unseen tiles able to follow.
+
+    The opponent's hand is hidden, so the strategy counts the tiles it can't
+    see (in the opponent's hand or the boneyard) that would match the open
+    ends after each candidate play, and picks the play with the fewest. Ties
+    go to the heavier tile, to shed pips.
+
+    Draws if it can't play, and passes if it can't draw either.
     """
-    
+
     @property
     def name(self) -> str:
-        """Strategy identifier."""
         return "blocking"
-    
+
     def choose_move(self, state: GameState, legal_moves: List[Move]) -> Move:
-        """
-        Choose move prioritizing tiles that block opponent.
-        
-        Deterministic: same state → same move
-        """
-        play_moves = [m for m in legal_moves if m.action == "play"]
-        draw_moves = [m for m in legal_moves if m.action == "draw"]
-        pass_moves = [m for m in legal_moves if m.action == "pass"]
-        
-        if play_moves:
-            # For each play move, count how many of opponent's tiles could match
-            opponent_id = 1 - state.current_player
-            opponent_hand = state.players_hands[opponent_id]
-            
-            # Find tiles that opponent has the fewest matches for
-            best_move = None
-            min_opponent_matches = float('inf')
-            
-            for move in play_moves:
-                if move.tile is None:
-                    continue
-                
-                # Count how many tiles in opponent's hand could match this tile
-                tile = move.tile
-                matches = sum(
-                    1 for t in opponent_hand
-                    if (t.pips_a in (tile.pips_a, tile.pips_b) or
-                        t.pips_b in (tile.pips_a, tile.pips_b))
-                )
-                
-                if matches < min_opponent_matches:
-                    min_opponent_matches = matches
-                    best_move = move
-            
-            if best_move:
-                return best_move
-            
-            # Fallback to greedy if no blocking advantage
-            return max(play_moves, key=lambda m: m.tile.total_pips if m.tile else 0)
-        
-        elif draw_moves:
-            return draw_moves[0]
-        else:
-            return pass_moves[0]
+        plays = [m for m in legal_moves if m.action == "play" and m.tile is not None]
+        if not plays:
+            return legal_moves[0]  # draw if possible, else pass
+
+        unseen = unseen_tiles(state)
+
+        def key(move: Move) -> tuple[int, int]:
+            assert move.tile is not None
+            ends = resulting_ends(state.board, move.tile)
+            followers = sum(1 for t in unseen if matches_ends(t, ends))
+            return (-followers, move.tile.total_pips)
+
+        return max(plays, key=key)

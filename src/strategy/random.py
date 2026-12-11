@@ -11,9 +11,9 @@ from ..engine.rng import SeededRNG
 class RandomStrategy(Strategy):
     """
     Random strategy: pick uniformly at random from legal moves.
-    
-    Requires seeded RNG for reproducibility.
-    Uses only observable game state (not random within choose_move).
+
+    A baseline with no skill. Draws from a seeded RNG, so a run is
+    reproducible given the same seed and the same sequence of calls.
     """
     
     def __init__(self, rng: SeededRNG):
