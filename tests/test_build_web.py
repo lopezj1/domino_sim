@@ -17,7 +17,10 @@ def test_build_includes_all_app_files(tmp_path):
     html = (tmp_path / "index.html").read_text()
     options = json.loads(re.search(r"mount\((\{.*\}), document", html, re.S).group(1))
 
-    assert options["entrypoint"] == "app.py"
+    # The browser entrypoint awaits app.main()
+    entrypoint = options["entrypoint"]
+    assert "await app.main()" in options["files"].pop(entrypoint)
+
     expected = {"app.py"} | {
         p.relative_to(ROOT).as_posix() for p in (ROOT / "src").rglob("*.py")
     }

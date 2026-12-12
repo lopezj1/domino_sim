@@ -21,6 +21,12 @@ ROOT = Path(__file__).resolve().parent.parent
 STLITE_VERSION = "1.14.0"
 STLITE_CDN = f"https://cdn.jsdelivr.net/npm/@stlite/browser@{STLITE_VERSION}/build"
 
+# Entrypoint for the browser. stlite allows top-level await, which lets the app
+# pause during simulations so progress bars can draw. (Plain Python doesn't allow
+# it, so this file is generated rather than kept in the repository.)
+WEB_ENTRYPOINT = "web_main.py"
+WEB_ENTRYPOINT_SOURCE = "import app\n\nawait app.main()\n"
+
 # Python files the app needs at runtime, relative to the repository root
 APP_FILES = ["app.py", *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "src").rglob("*.py"))]
 
@@ -55,9 +61,10 @@ def build(out: Path, stlite_url: str, pyodide_url: str | None) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, dest)
         files[rel] = {"url": f"./app/{rel}"}
+    files[WEB_ENTRYPOINT] = WEB_ENTRYPOINT_SOURCE
 
     options = {
-        "entrypoint": "app.py",
+        "entrypoint": WEB_ENTRYPOINT,
         "files": files,
         "requirements": [],
         "streamlitConfig": {
@@ -72,7 +79,7 @@ def build(out: Path, stlite_url: str, pyodide_url: str | None) -> None:
         "__MOUNT_OPTIONS__", json.dumps(options, indent=2)
     )
     (out / "index.html").write_text(html)
-    print(f"Built {out}/ ({len(files)} app files, stlite from {stlite_url})")
+    print(f"Built {out}/ ({len(APP_FILES)} app files, stlite from {stlite_url})")
 
 
 def main() -> None:

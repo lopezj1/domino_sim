@@ -1,8 +1,8 @@
 """Monte Carlo orchestration: batch strategy comparison with statistics."""
 
 import statistics
-from typing import List, Optional
 from math import sqrt
+from typing import Any, Dict, Generator, List, Optional, TypeVar
 
 from ..models.result import GameOutcome, MonteCarloResult
 from ..simulation.runner import GameRunner
@@ -14,6 +14,18 @@ try:
     HAS_MATPLOTLIB = True
 except ImportError:
     HAS_MATPLOTLIB = False
+
+
+T = TypeVar("T")
+
+
+def drain(steps: Generator[Any, None, T]) -> T:
+    """Run a step generator to completion and return its result."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as stop:
+            return stop.value
 
 
 class MonteCarloRunner:
@@ -65,9 +77,17 @@ class MonteCarloRunner:
             outcome = GameRunner(self.strategy_b, self.strategy_a, seed).run()
         return outcome, outcome.winner_seat == a_seat
 
-    def _simulate_paths(self, num_games: int, num_paths: int) -> List[List[float]]:
-        """Cumulative win rate of strategy A over ``num_games`` for each independent path."""
+    def _path_steps(
+        self, num_games: int, num_paths: int
+    ) -> Generator[int, None, List[List[float]]]:
+        """
+        Simulate convergence paths one game at a time.
+
+        Yields the number of games played so far (across all paths) and returns
+        the cumulative win rate of strategy A over ``num_games`` for each path.
+        """
         paths = []
+        done = 0
         for path_idx in range(num_paths):
             path_seed = self.base_seed + path_idx * 10000
             wins = 0
@@ -76,15 +96,29 @@ class MonteCarloRunner:
                 _, a_won = self._play(game_idx, path_seed + game_idx)
                 wins += a_won
                 cumulative.append(wins / (game_idx + 1))
+                done += 1
+                yield done
             paths.append(cumulative)
         return paths
+
+    def _simulate_paths(self, num_games: int, num_paths: int) -> List[List[float]]:
+        """Cumulative win rate of strategy A over ``num_games`` for each independent path."""
+        return drain(self._path_steps(num_games, num_paths))
 
     def run(self) -> MonteCarloResult:
         """
         Run Monte Carlo batch of games and aggregate statistics.
-        
+
         Returns:
             MonteCarloResult with aggregated stats and per-run outcomes
+        """
+        return drain(self.run_steps())
+
+    def run_steps(self) -> Generator[int, None, MonteCarloResult]:
+        """
+        Same as ``run``, one game at a time, for showing progress.
+
+        Yields the number of games played so far and returns the result.
         """
         outcomes: List[GameOutcome] = []
         a_wins = 0
@@ -101,6 +135,7 @@ class MonteCarloRunner:
             # Signed from strategy A's point of view
             diff = outcome.score_differential
             score_diffs.append(diff if a_won else -diff)
+            yield run_idx + 1
 
         # Calculate statistics
         win_rate_a = a_wins / self.num_runs
@@ -159,12 +194,23 @@ class MonteCarloRunner:
                 - ci_upper: float
                 - convergence_std: float
         """
+        return drain(self.visualization_steps(num_games, num_paths))
+
+    def visualization_steps(
+        self, num_games: int = 500, num_paths: int = 100
+    ) -> Generator[int, None, Dict[str, Any]]:
+        """
+        Same as ``generate_visualization_data``, one game at a time.
+
+        Yields the number of games played so far (``num_games * num_paths`` in
+        total) and returns the visualization data.
+        """
         if num_paths < 10:
             raise ValueError(f"num_paths must be >= 10, got {num_paths}")
         if num_games < 50:
             raise ValueError(f"num_games must be >= 50, got {num_games}")
-        
-        paths = self._simulate_paths(num_games, num_paths)
+
+        paths = yield from self._path_steps(num_games, num_paths)
         final_rates = [path[-1] for path in paths]
 
         # Calculate statistics
